@@ -22,11 +22,11 @@ public static class GpuCli
         ("curve set <mV>:<MHz> ... [--yes]", "per-point core offsets, interpolated between anchors and flat"),
         (null!, $"outside them, e.g. \"{Prog} curve set 700:+300 850:+250\" (lost on reboot)"),
         ("curve reset [--yes]", "set all point offsets to 0 (also removes the max voltage)"),
-        ("stress [<mV>-<mV>] [<seconds>] [<step mV>]", "pin the core clock (min = max) to each VF curve point"),
+        ("stress [<mV>-<mV>] [<seconds>] [<step mV>] [<chaotic s>]", "pin the core clock (min = max) to each VF curve point"),
         (null!, "in range (default 600..top, 50 mV step, 30 s each) and run a self-checking CUDA"),
-        (null!, "kernel there, comparing every result with a CPU reference (catches silent errors);"),
-        (null!, "the clock cap and VF curve are restored afterwards; if CUDA is unavailable it"),
-        (null!, "aborts before changing anything"),
+        (null!, "kernel there, followed by chaotic load spikes/drops (default 20 s, 0 = off) with"),
+        (null!, "dynamic clocks, comparing every result with a CPU reference; the clock cap and VF"),
+        (null!, "curve are restored afterwards; if CUDA is unavailable it aborts before changing anything"),
     }.Select(l => indent + (l.Cmd is null ? "" : $"{Prog} {l.Cmd}".TrimEnd()) switch
     {
         var c when c.Length < 30 => c.PadRight(30) + l.Text,
