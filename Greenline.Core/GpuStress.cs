@@ -220,6 +220,10 @@ public static class GpuStress
         // first result already disagrees with the reference, stop here. A first-launch error is not a driver reset
         // during the test, so it must not be treated as one.
         var (warmBad, warmFault) = engine.Iterate();
+        if (warmFault is null && warmBad == 0)
+            (warmBad, warmFault) = engine.StepVram();
+        if (warmFault is null && warmBad == 0)
+            (warmBad, warmFault) = engine.StepFp16();
         if (warmFault is not null || warmBad > 0)
         {
             running[0] = false;
@@ -441,11 +445,33 @@ public static class GpuStress
                             errors += bad;
                             if (bad > 0) break;
                             slot = next;
-                            if (runs % 8 == 0 && !RunExtraChecks(1024, 1024))
-                                break;
+                            if (runs % 8 == 0)
+                            {
+                                // Drain the in-flight stream before running extra checks that reuse stream 0 / _ioutDev[0]
+                                var (dbad, dcf) = engine.Collect(slot, engine.MaxBlocks, Iters);
+                                runs++;
+                                if (dcf is not null) { fault = dcf; break; }
+                                errors += dbad;
+                                if (dbad > 0) break;
+                                if (!RunExtraChecks(1024, 1024))
+                                    break;
+                                if (sw.Elapsed.TotalSeconds < stepSec && !ct.IsCancellationRequested)
+                                {
+                                    if (engine.Enqueue(slot, engine.MaxBlocks, Iters) is { } ef2)
+                                    {
+                                        fault = ef2;
+                                        break;
+                                    }
+                                }
+                                else
+                                {
+                                    slot = -1; // already drained
+                                    break;
+                                }
+                            }
                             ReportTick();
                         }
-                        if (fault is null && errors == 0)
+                        if (slot >= 0 && fault is null && errors == 0)
                         {
                             var (bad, cf) = engine.Collect(slot, engine.MaxBlocks, Iters);
                             runs++;
